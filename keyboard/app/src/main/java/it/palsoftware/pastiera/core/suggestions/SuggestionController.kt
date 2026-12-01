@@ -730,20 +730,17 @@ class SuggestionController(
         return (predictions + bundled).take(settings.maxSuggestions)
     }
 
+    /**
+     * Mutterboard: an empty bar. Before the first word there is nothing to
+     * predict from, so the bar showed the same few words in every empty field
+     * and nobody taps one. Sentence starts are still learned, because the typo
+     * model reads them (personalPairs). Pastiera's version, which filled this
+     * from learned starts, the bigram table and the common-words filler, is in
+     * git history.
+     */
     private fun publishSentenceStartPredictionsOrStarter() {
-        val settings = settingsProvider()
-        val primary = nextWordPredictor.predictSentenceStart(currentLocale, settings.maxSuggestions)
-        val extras = activeExtraLocales().flatMap { locale ->
-            nextWordPredictor.predictSentenceStart(locale, settings.maxSuggestions)
-        }
-        val predictions = mergeSuggestionResults(primary, extras, settings.maxSuggestions)
-        val suggestions = fillWithStarterSuggestions(fillWithBundledPredictions(predictions, null, settings), settings)
-        if (suggestions.isNotEmpty()) {
-            latestSuggestions.set(suggestions)
-            suggestionsListener?.invoke(suggestions)
-        } else {
-            publishStarterSuggestions()
-        }
+        latestSuggestions.set(emptyList())
+        suggestionsListener?.invoke(emptyList())
     }
 
     private fun publishStarterSuggestions() {

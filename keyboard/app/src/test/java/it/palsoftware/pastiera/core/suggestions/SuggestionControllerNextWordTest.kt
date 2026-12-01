@@ -145,19 +145,14 @@ class SuggestionControllerNextWordTest {
     }
 
     @Test
-    fun emptyInitialContextShowsStarterSuggestions() {
-        fakeRepository.addTestEntry("Pastiera", 255, SuggestionSource.DEFAULT_USER)
-        fakeRepository.addTestEntry("BlackBerry", 255, SuggestionSource.DEFAULT_USER)
-        fakeRepository.addTestEntry("Parenzo", 255, SuggestionSource.DEFAULT_USER)
+    fun emptyInitialContextShowsNoSuggestions() {
         fakeRepository.addTestEntry("ich", 220)
         fakeRepository.addTestEntry("dann", 210)
         val controller = newController()
 
         controller.readInitialContext(emptyInputConnection())
 
-        val latest = snapshots.last()
-        assertEquals(listOf("ich", "dann", "bar"), latest.map { it.candidate })
-        assertEquals(SuggestionKind.STARTER_WORD, latest.first().kind)
+        assertTrue(snapshots.last().isEmpty())
     }
 
     @Test
@@ -230,7 +225,7 @@ class SuggestionControllerNextWordTest {
     }
 
     @Test
-    fun learnsSentenceStartAndPredictsItBeforeStarterFallback() {
+    fun learnsSentenceStartWithoutShowingIt() {
         fakeRepository.addTestEntry("ich", 220)
         fakeRepository.addTestEntry("dann", 210)
         val controller = newController()
@@ -239,13 +234,15 @@ class SuggestionControllerNextWordTest {
         pressPeriod(controller)
         typeWord(controller, "Morgen")
         pressSpace(controller)
+        controller.flushNextWordLearningForTests()
         controller.onContextReset()
         controller.readInitialContext(emptyInputConnection())
 
-        val latest = snapshots.last()
-        assertEquals(listOf("Hallo", "Morgen", "ich"), latest.map { it.candidate })
-        assertEquals(SuggestionKind.NEXT_WORD, latest.first().kind)
-        assertEquals(SuggestionKind.STARTER_WORD, latest[2].kind)
+        assertEquals(
+            setOf("Hallo", "Morgen"),
+            store.predict("de-DE", "__sentence_start__", limit = 3).map { it.word }.toSet()
+        )
+        assertTrue(snapshots.last().isEmpty())
     }
 
     private fun newController(): SuggestionController {
