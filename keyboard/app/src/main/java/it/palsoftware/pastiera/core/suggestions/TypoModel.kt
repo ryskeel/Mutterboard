@@ -46,6 +46,25 @@ class TypoModel(
         val extraNeighbour: Double = 2.5,
         val extraFar: Double = 4.5,
         val missedKey: Double = 3.5,
+        // Keys that fail to register, so their letter goes missing far more
+        // often than any other. Ry's Titan 2 Elite: of the missing letters
+        // his kept corrections put back, A and T were 119 and 116 against
+        // E's 54, about twice their share. A missed one costs [wornKeyMissed]
+        // instead of [missedKey]; with it at 1.5 the words he undid a fix to
+        // type went 17 -> 34 of 150 right (OwnTypingScorecardTest), and
+        // generated slips lost under half a point. 2.0 got 28. P scored 32
+        // there, within noise, and is in because it dropped on the phone the
+        // first day ("udate" became date). E did not help. Empty, or the cost
+        // equal to missedKey, turns it off.
+        val wornKeys: String = "atp",
+        val wornKeyMissed: Double = 1.5,
+        // "Niiice", "Yeahhh", "pretttttty": a letter held on purpose, left
+        // alone. Three is also how a key that bounces types a double
+        // ("droppped", "reallly"), so three is left alone only when two of
+        // that letter would not make a word. Four or more always is. On Ry's
+        // log: all six stretched words he undid a fix on kept, two bounced
+        // T's lost ("Ttthe"). Blocking every run of three lost fourteen.
+        val leaveStretched: Boolean = true,
         val doubledKey: Double = 1.5,
         val swap: Double = 2.5,
         val firstLetter: Double = 2.0,
@@ -191,6 +210,7 @@ class TypoModel(
         if (typed.any { it.isDigit() }) return null
         val input = WordNormalization.normalizeForSuggestion(typed, locale)
         if (input.length < MIN_LENGTH || input.any { !it.isLetter() && it != '\'' }) return null
+        if (tuning.leaveStretched && isStretched(input)) return null
 
         // The dictionary is written prose and lacks thousands of everyday words
         // ("poop" became "pop", "grandma", "faucet"); the everyday table has them.
@@ -269,6 +289,12 @@ class TypoModel(
         val best = scored.firstOrNull() ?: return null
         if (best.confidence < bar) return null
         return Correction(best.word, best.rank, scored.getOrNull(1)?.rank)
+    }
+
+    private fun isStretched(input: String): Boolean {
+        if (LONG_RUN.containsMatchIn(input)) return true
+        if (!STRETCHED.containsMatchIn(input)) return false
+        return !repository.isKnownWord(STRETCHED.replace(input, "$1$1"))
     }
 
     private fun isInflection(input: String): Boolean {
@@ -371,7 +397,11 @@ class TypoModel(
 
     private fun missedKeyCost(intended: String, index: Int): Double {
         val c = intended[index]
-        return if (c == intended.getOrNull(index - 1)) tuning.doubledKey else tuning.missedKey
+        return when {
+            c == intended.getOrNull(index - 1) -> tuning.doubledKey
+            c in tuning.wornKeys -> tuning.wornKeyMissed
+            else -> tuning.missedKey
+        }
     }
 
     private fun isNeighbour(a: Char, b: Char): Boolean {
@@ -387,6 +417,8 @@ class TypoModel(
         private const val THE_FREQUENCY = 222.0
         private const val NATURAL_FREQUENCY_PER_LOG_UNIT = 13.0
         private const val VOWELS = "aeiou"
+        private val STRETCHED = Regex("(\\p{L})\\1\\1")
+        private val LONG_RUN = Regex("(\\p{L})\\1{3}")
         private const val SPELLING_CAP = 16.0
         private const val TAG = "TypoModel"
         private const val PERSONAL_SMOOTHING = 5.0

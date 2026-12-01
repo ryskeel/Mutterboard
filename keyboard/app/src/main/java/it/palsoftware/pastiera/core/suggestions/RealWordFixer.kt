@@ -31,9 +31,11 @@ class RealWordFixer(
          * The fixer's slip costs. It changes words the user has already moved
          * past, so it keeps the strict first-letter costs the space bar gave up
          * for long words: the cheaper ones raised clean words changed from 0.6
-         * to 0.8 per thousand.
+         * to 0.8 per thousand. Worn keys stay out until measured here: a
+         * dropped T turns "the" into "he", a real word, and this fixer
+         * rewrites real words.
          */
-        val SLIP_TUNING = TypoModel.Tuning().let { it.copy(firstLetterLong = it.firstLetter, firstLetterExtra = it.firstLetter) }
+        val SLIP_TUNING = TypoModel.Tuning().let { it.copy(firstLetterLong = it.firstLetter, firstLetterExtra = it.firstLetter, wornKeys = "") }
 
         private val CONTRACTION = Regex("^(\\p{L}+)['’](\\p{L}+)$")
         private val ENDINGS = listOf("s", "d", "ll", "re", "ve", "m")
