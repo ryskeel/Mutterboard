@@ -21,14 +21,15 @@ class RealWordFixTest {
     private val repository by lazy { EnglishFixture.repository(context) }
     private val bigrams by lazy { EnglishFixture.bigrams() }
 
-    private fun controller(): AutoReplaceController {
-        val typo = TypoModel(repository, Locale.ENGLISH) { bigrams }
+    private fun controller(tuning: TypoModel.Tuning = TypoModel.Tuning()): AutoReplaceController {
+        val typo = TypoModel(repository, Locale.ENGLISH, tuning) { bigrams }
         return AutoReplaceController(
             repository = repository,
             suggestionEngine = SuggestionEngine(repository, Locale.ENGLISH),
             settingsProvider = { SuggestionSettings(autoReplaceOnSpaceEnter = true) },
             typoModel = typo,
             bigrams = { bigrams },
+            exactReplacementProvider = { word, _ -> if (word == "i") "I" else null },
             realWordFixer = RealWordFixer(repository, Locale.ENGLISH, { bigrams }, TypoModel(repository, Locale.ENGLISH, RealWordFixer.SLIP_TUNING) { bigrams })
         )
     }
@@ -52,7 +53,9 @@ class RealWordFixTest {
 
     @Test
     fun typoCorrectionIsJudgedAgainByTheNextWord() {
-        val controller = controller()
+        // Without worn keys: with a dropped T cheap, the space bar already
+        // picks "left" and there is nothing for the next word to settle.
+        val controller = controller(TypoModel.Tuning(wornKeys = ""))
         val connection = FakeInputConnection(context, "they lef")
         val tracker = CurrentWordTracker(onWordChanged = {}, onWordReset = {})
         fun type(word: String) {
@@ -67,6 +70,52 @@ class RealWordFixTest {
         // Backspace puts back the space bar's choice, the step being undone.
         assertTrue(controller.handleBackspaceUndo(KeyEvent.KEYCODE_DEL, connection))
         assertEquals("they let a ", connection.text)
+    }
+
+    /** Types [words] one at a time into [start], pressing space after each. */
+    private fun typeWords(controller: AutoReplaceController, start: String, vararg words: String): FakeInputConnection {
+        val connection = FakeInputConnection(context, start)
+        val tracker = CurrentWordTracker(onWordChanged = {}, onWordReset = {})
+        for (word in words) {
+            connection.commitText(word, 1)
+            tracker.setWord(word)
+            controller.handleBoundary(KeyEvent.KEYCODE_SPACE, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SPACE), tracker, connection)
+        }
+        return connection
+    }
+
+    @Test
+    fun droppedWornKeysAreFixed() {
+        // Ry's first day on worn keys: a lost P and A, and a word the
+        // dictionary did not have.
+        assertEquals("the new update ", typeWords(controller(), "the new ", "udate").text)
+        assertEquals("the new update ", typeWords(controller(), "the new ", "updte").text)
+        assertEquals("the autocorrect ", typeWords(controller(), "the ", "autocrrect").text)
+    }
+
+    @Test
+    fun loneIBecomesItWhenTheNextWordSaysSo() {
+        val controller = controller()
+        val connection = typeWords(controller, "but ", "i", "is")
+        assertEquals("but it is ", connection.text)
+        assertTrue(controller.handleBackspaceUndo(KeyEvent.KEYCODE_DEL, connection))
+        assertEquals("but I is ", connection.text)
+    }
+
+    @Test
+    fun loneIAtSentenceStartBecomesCapitalIt() {
+        assertEquals("Fine. It is ", typeWords(controller(), "Fine. ", "i", "is").text)
+    }
+
+    @Test
+    fun loneIStaysIWhenItFits() {
+        assertEquals("but I think ", typeWords(controller(), "but ", "i", "think").text)
+        assertEquals("and I was ", typeWords(controller(), "and ", "i", "was").text)
+    }
+
+    @Test
+    fun anIThatWasTypedIsNeverReconsidered() {
+        assertEquals("but I is ", typeWords(controller(), "but ", "I", "is").text)
     }
 
     @Test

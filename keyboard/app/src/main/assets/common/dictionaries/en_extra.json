@@ -410,5 +410,21 @@
  {
   "w": "reddit",
   "f": 110
+ },
+ {
+  "w": "autocorrect",
+  "f": 130
+ },
+ {
+  "w": "autocorrected",
+  "f": 110
+ },
+ {
+  "w": "autocorrects",
+  "f": 110
+ },
+ {
+  "w": "autocorrecting",
+  "f": 110
  }
 ]

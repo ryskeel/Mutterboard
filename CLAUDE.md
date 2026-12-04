@@ -508,6 +508,48 @@ Shipped in v1.24.0 and v1.25.0; Ry tested it and called it done on
   screenshot, and turn what it shows into scorecard cases. Only a backspace
   straight after counts; a word fixed by hand later is invisible to it.
 
+- **The Titan 2 Elite's keys fail, and the corrector knows which**
+  (2026-12-01). A, T and P often do not register (E too, by Ry's account;
+  the log shows A and T clearly, P faintly, E not at all), so
+  `TypoModel.wornKeys` makes their missing letter cheap. That is hardware-specific and on for
+  everyone. `OwnTypingScorecardTest` replays the pulled audit log
+  (`OWN_TYPING_AUDIT=path`) and is where any change to it gets judged; the
+  log never enters the repo. Its "accepted" column is noisy: it counts fixes
+  Ry never undid as right, wrong ones included ("lef" -> let). Worn keys
+  stay out of `RealWordFixer`, unmeasured there: a dropped T makes "the"
+  into "he".
+- **Stretched words are left alone** ("Niiice", "Yeahhh"), but three of a
+  letter is also a bouncing key ("droppped"), so three counts as stretched
+  only when two would not make a word.
+- **A lone "i" the keyboard made "I" is judged again by the next word**
+  (`LoneIFixer`): "but i is" -> it. Bar set from Ry's log, 543 "I" to 19
+  "it"; `LoneIScorecardTest` has the trade (adverbs after "I" are where it
+  goes wrong: "I suddenly").
+
+## Worn-keys testing (started 2026-12-01, open)
+
+On `feature/autocorrect-worn-keys`, committed, **not merged**, installed on
+the Titan II. Ry is typing on it for a couple of days, then a session judges
+it. To pick up:
+
+1. Pull the log and save it outside the repo (it is his messages):
+   `adb exec-out run-as com.example.mutterboard cat files/autocorrect-audit.tsv > <scratchpad>/audit.tsv`
+   Lines with a timestamp after 1796131900000 (2026-12-01 08:31 EST) are this build; P and "autocorrect" joined later that morning.
+2. `scripts/autocorrect-audit.sh` for undo rates per kind; compare the new
+   lines against the old: typo undo was 13% before. `lone-i` is a new kind.
+3. `OWN_TYPING_AUDIT=<path> ./gradlew :keyboard:testDebugUnitTest --tests '*OwnTypingScorecardTest*'`
+   replays every logged correction against the current model.
+4. Ask Ry how it felt before reading numbers at him. Merge to `main` if he
+   is happy; otherwise the undone list says what to fix.
+
+Known going in: "l'kae" in his user dictionary was reachable through a cheap
+A ("lke"), and he was asked to delete it. "Ry" is on the scorecard's
+leave-alone list and worn keys now change it; unchecked whether his own
+dictionary protects it on the phone. Still wrong on 101 of the 150 logged
+undo cases: words missing two or more letters ("udte", "normy") are out of
+reach by design. Item 1 of the session's plan ("wrong target word") is only
+partly done through worn keys.
+
 ## Where autocorrect work stopped (2026-10-01)
 
 Merged to `main`, on the phone, and Ry's spot check passed ("They left a bag

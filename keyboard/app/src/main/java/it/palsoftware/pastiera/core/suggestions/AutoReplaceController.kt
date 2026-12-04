@@ -264,6 +264,7 @@ class AutoReplaceController(
     private fun fixWordBeforeLast(inputConnection: InputConnection) {
         if (reconsiderContraction(inputConnection)) return
         if (reconsiderTypo(inputConnection)) return
+        if (reconsiderLoneI(inputConnection)) return
         val fixer = realWordFixer ?: return
         val before = inputConnection.getTextBeforeCursor(96, 0)?.toString() ?: return
         val match = RETRO_RUN.find(before) ?: return
@@ -380,6 +381,37 @@ class AutoReplaceController(
         lastRetroFix = RetroFix(middle, replacement, tail, "typo-late")
         CorrectionAudit.corrected("typo-late", previous, middle, replacement, last)
         Log.d("AutoReplaceController", "Typo reconsidered '$typed': '$middle' -> '$replacement' before '$last'")
+        return true
+    }
+
+    // Set when the space bar made "i" into "I"; that "I" is revisited once the
+    // word after it is typed, and an "I" the user typed with shift never is.
+    private var autoCapitalI = false
+
+    /** "i is fine" -> "it is fine": see [LoneIFixer]. */
+    private fun reconsiderLoneI(inputConnection: InputConnection): Boolean {
+        if (!autoCapitalI) return false
+        val table = bigrams() ?: return false
+        val before = inputConnection.getTextBeforeCursor(96, 0)?.toString() ?: return false
+        val match = RETRO_RUN.find(before) ?: return false
+        val (lead, middle, last) = match.destructured
+        // The boundary that wrote the "I" runs this too, with "I" still last.
+        if (last == "I") return false
+        autoCapitalI = false
+        if (middle != "I" || "i" in rejectedWords) return false
+        val trimmed = lead.trimEnd()
+        val sentenceStart = trimmed.isEmpty() || trimmed.last() in ".!?\n"
+        val previous = if (sentenceStart) null else PREVIOUS_WORD.find(trimmed)?.value
+        if (!LoneIFixer.prefersIt(table, previous, last)) return false
+        val replacement = if (sentenceStart) "It" else "it"
+        val tail = " $last "
+        inputConnection.beginBatchEdit()
+        inputConnection.deleteSurroundingText(middle.length + tail.length, 0)
+        inputConnection.commitText(replacement + tail, 1)
+        inputConnection.endBatchEdit()
+        lastRetroFix = RetroFix(middle, replacement, tail, "lone-i")
+        CorrectionAudit.corrected("lone-i", previous, middle, replacement, last)
+        Log.d("AutoReplaceController", "Lone I reconsidered -> '$replacement' before '$last'")
         return true
     }
 
@@ -519,6 +551,7 @@ class AutoReplaceController(
                     while (autoContractions.size > 2) autoContractions.removeFirst()
                 }
                 rememberReplacement(inputConnection, word, replacement, "replacement")
+                autoCapitalI = word == "i" && replacement == "I"
                 tracker.reset()
                 inputConnection.endBatchEdit()
                 var boundaryCommitted = false
