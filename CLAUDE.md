@@ -526,11 +526,11 @@ Shipped in v1.24.0 and v1.25.0; Ry tested it and called it done on
   "it"; `LoneIScorecardTest` has the trade (adverbs after "I" are where it
   goes wrong: "I suddenly").
 
-## Worn-keys testing (started 2026-12-01, open)
+## Worn-keys testing (2026-12-01 to 2026-12-04, merged)
 
-On `feature/autocorrect-worn-keys`, committed, **not merged**, installed on
-the Titan II. Ry is typing on it for a couple of days, then a session judges
-it. To pick up:
+Ry typed on `feature/autocorrect-worn-keys` for a few days, said it was
+working great, and it was merged to `main` on 2026-12-04 without the audit
+below being run. If worn keys ever need judging again, this is how:
 
 1. Pull the log and save it outside the repo (it is his messages):
    `adb exec-out run-as com.example.mutterboard cat files/autocorrect-audit.tsv > <scratchpad>/audit.tsv`
