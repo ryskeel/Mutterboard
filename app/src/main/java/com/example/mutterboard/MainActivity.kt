@@ -323,6 +323,9 @@ private fun SetupScreen(
         )
     }
     var showVocabEditor by remember { mutableStateOf(false) }
+    var raiseToTalk by remember {
+        mutableStateOf(prefs.getBoolean(MutterboardInputMethodService.KEY_RAISE_TO_TALK, false))
+    }
 
     fun saveCustomWords(words: List<String>) {
         customWords = words
@@ -489,6 +492,11 @@ private fun SetupScreen(
                     chosenImeEnabled = isImeEnabled(context, chosenImeComponent(context))
                 },
                 onOpenImeSettings = onOpenImeSettings,
+                raiseToTalk = raiseToTalk,
+                onRaiseToTalk = { on ->
+                    raiseToTalk = on
+                    prefs.edit().putBoolean(MutterboardInputMethodService.KEY_RAISE_TO_TALK, on).apply()
+                },
                 // Straight to the settings, not Pastiera's MainActivity: that is
                 // its own tutorial and enable-the-keyboard setup, which this
                 // screen already does.
@@ -1348,8 +1356,11 @@ private fun KeyboardCard(
     imeEnabled: Boolean,
     onChoose: (Boolean) -> Unit,
     onOpenImeSettings: () -> Unit,
+    raiseToTalk: Boolean,
+    onRaiseToTalk: (Boolean) -> Unit,
     onOpenKeyboardSettings: () -> Unit
 ) {
+    val haptic = rememberTapHaptic()
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -1385,6 +1396,34 @@ private fun KeyboardCard(
             doneActionLabel = "Open keyboard settings".takeIf { physicalKeyboard },
             onDoneAction = onOpenKeyboardSettings
         )
+        // Physical keyboard only for now: the touchscreen keyboard is already
+        // listening by the time you can see it.
+        if (physicalKeyboard) {
+            HorizontalDivider(modifier = Modifier.padding(start = 16.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(
+                        value = raiseToTalk,
+                        role = Role.Switch,
+                        onValueChange = { haptic(); onRaiseToTalk(it) }
+                    )
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Raise to talk", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "In a text field, hold the phone to your ear like a " +
+                            "call and talk. Lower it and the text goes in.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Switch(checked = raiseToTalk, onCheckedChange = null)
+            }
+        }
     }
 }
 

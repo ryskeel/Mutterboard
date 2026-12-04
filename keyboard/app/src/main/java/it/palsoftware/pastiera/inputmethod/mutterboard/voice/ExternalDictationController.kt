@@ -24,6 +24,13 @@ class ExternalDictationController(
     private var current: ExternalDictation? = null
     private var recording = false
 
+    /** Every dictation's end, however it ends. [RaiseToTalk] listens. */
+    var onEnded: (() -> Unit)? = null
+
+    val isActive: Boolean get() = current != null
+
+    val isRecording: Boolean get() = recording
+
     private val levelTicker = object : Runnable {
         override fun run() {
             val d = current ?: return
@@ -73,6 +80,11 @@ class ExternalDictationController(
         return true
     }
 
+    /** Stop and transcribe, if there is a recording to stop. */
+    fun stopRecording() {
+        if (recording) current?.micTapped()
+    }
+
     fun cancel() {
         current?.cancel()
         finish()
@@ -105,6 +117,7 @@ class ExternalDictationController(
         d.destroy()
         bar().dictationBars.forEach { it.end() }
         bar().setMicrophoneButtonActive(false)
+        onEnded?.invoke()
     }
 
     private companion object {
