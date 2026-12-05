@@ -303,6 +303,15 @@ including its bar and its Titan 2 Elite corners.
   field above the bar, and Niagara's home screen typing one letter then
   stopping. Never confirmed; v0.86 ships it, so it is being tried again. If
   those bugs come back, `git revert 4f738c6` takes it out again.
+- **Niagara freezing after one letter was never the visibility rewrite.**
+  Found 2026-12-05 from logcat: Niagara's first letter swaps its hidden home
+  field for the search field, the IME's restart for the new session races its
+  startInput, and when it loses every commit is dropped ("Session id
+  mismatch" in Niagara's log). Gboard and Kika send hardware keys raw, so
+  they never hit it. On the home app, a plain key whose connection answers
+  `getTextBeforeCursor` with null now goes raw until the next startInput
+  (`mutterboard/HomeScreen`); a live connection still types and corrects.
+  Upstream Pastiera and Plektra have the same race.
 - **Pastiera's `PastieraApplication` does not run.** An app has one
   Application, so `MutterboardApplication` repeats its startup calls; check it
   after moving the pin. Its software-keyboard-mode launcher shortcut is left

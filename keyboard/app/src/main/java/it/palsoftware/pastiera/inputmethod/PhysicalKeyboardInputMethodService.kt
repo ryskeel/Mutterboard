@@ -310,6 +310,10 @@ class PhysicalKeyboardInputMethodService : InputMethodService(), ClicksAccessibi
     private var symTogglePendingOnKeyUp: Boolean = false
     private var symChordUsedSinceKeyDown: Boolean = false
     private var symPhysicallyPressed: Boolean = false
+    // Mutterboard: see mutterboard/HomeScreen.
+    private var editorIsHomeApp: Boolean = false
+    private val homeScreenPassThroughKeys = mutableSetOf<Int>()
+    private var homeConnectionStale: Boolean = false
     private var nativeTrackpadGestureStart: NativeTrackpadGestureStart? = null
     private var nativeTrackpadLastX: Float = 0f
     private var nativeTrackpadLastY: Float = 0f
@@ -3405,6 +3409,8 @@ class PhysicalKeyboardInputMethodService : InputMethodService(), ClicksAccessibi
         editorHasActiveSelection = false
         
         currentPackageName = info?.packageName
+        editorIsHomeApp = it.palsoftware.pastiera.inputmethod.mutterboard.HomeScreen.isHomeApp(this, info?.packageName)
+        homeConnectionStale = false
         updateDebugImeContextSnapshot(info)
         
         // Reset clipboard overlay when starting new input
@@ -3432,7 +3438,7 @@ class PhysicalKeyboardInputMethodService : InputMethodService(), ClicksAccessibi
             if (
                 shouldShowSurface &&
                 // Mutterboard: see mutterboard/HomeScreen.
-                !it.palsoftware.pastiera.inputmethod.mutterboard.HomeScreen.isHomeApp(this, info?.packageName)
+                !editorIsHomeApp
             ) {
                 ensureImeSurfaceVisible()
             }
@@ -4454,6 +4460,29 @@ class PhysicalKeyboardInputMethodService : InputMethodService(), ClicksAccessibi
             return true
         }
 
+        // Mutterboard: see mutterboard/HomeScreen. Returning false hands the
+        // untouched event to the launcher's focused view.
+        if (keyCode_ in homeScreenPassThroughKeys) return false
+        if (
+            editorIsHomeApp &&
+            keyCode == keyCode_ &&
+            event?.repeatCount == 0 &&
+            symPage == 0 &&
+            !altLatchActive && !altOneShot && !altPhysicallyPressed && !altModifierLayerLatched &&
+            !ctrlLatchActive && !ctrlOneShot && !ctrlPhysicallyPressed && !symPhysicallyPressed &&
+            it.palsoftware.pastiera.inputmethod.mutterboard.HomeScreen.isPassThroughKey(keyCode, event) &&
+            (homeConnectionStale || currentInputConnection?.getTextBeforeCursor(1, 0) == null)
+        ) {
+            if (BuildConfig.DEBUG && !homeConnectionStale) {
+                Log.i("MutterboardHomeScreen", "connection is stale; passing keys raw until the next startInput")
+            }
+            homeConnectionStale = true
+            homeScreenPassThroughKeys.add(keyCode_)
+            // A latched Shift would otherwise sit lit over a key it never touched.
+            if (shiftOneShot) modifierStateController.consumeShiftOneShot()
+            return false
+        }
+
         // Check if we have an editable field at the very start
         val info = currentInputEditorInfo
         val initialInputConnection = currentInputConnection
@@ -5106,6 +5135,8 @@ class PhysicalKeyboardInputMethodService : InputMethodService(), ClicksAccessibi
     }
 
     override fun onKeyUp(keyCode_: Int, event_: KeyEvent?): Boolean {
+        // Mutterboard: the up of a key the launcher took raw goes to it too.
+        if (homeScreenPassThroughKeys.remove(keyCode_)) return false
         if (!replayingProtectedNumberKey) {
             when (val result = accidentalKeyPressFilter.onKeyUp(keyCode_, event_)) {
                 is AccidentalKeyPressFilter.KeyUpResult.Suppressed -> {
