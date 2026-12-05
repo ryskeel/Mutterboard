@@ -15,6 +15,10 @@ class MutterboardApplication : Application() {
         // The physical keyboard lives in a library that cannot see this module;
         // this is how its mic button reaches Mutterboard's dictation.
         ExternalDictation.factory = { context, callbacks -> KeyboardDictation(context, callbacks) }
+        ExternalDictation.raiseToTalkEnabled = { context ->
+            context.getSharedPreferences(MutterboardInputMethodService.PREFS, MODE_PRIVATE)
+                .getBoolean(MutterboardInputMethodService.KEY_RAISE_TO_TALK, false)
+        }
         startKeyboard()
     }
 

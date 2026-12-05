@@ -63,5 +63,9 @@ interface ExternalDictation {
     companion object {
         @Volatile
         var factory: ((Context, Callbacks) -> ExternalDictation)? = null
+
+        /** Whether [RaiseToTalk] is switched on. A setting of the app's, so the app installs it. */
+        @Volatile
+        var raiseToTalkEnabled: ((Context) -> Boolean)? = null
     }
 }

@@ -359,6 +359,30 @@ including its bar and its Titan 2 Elite corners.
   layout switch, which is why it is a switch. Upstream only ever offered SYM
   or Alt, because it expects Fn to be set up as Ctrl.
 
+## Raise to talk (started 2026-12-04, testing)
+
+On `feature/raise-to-talk`, committed, **not merged**, installed on the
+Titan II. Ry's idea: in public, dictating should look like taking a quick
+call. With a field open on the physical keyboard, the phone at your ear
+starts a dictation and lowering it stops and transcribes. Ry said it works
+really well on the first try and is living with it for a couple of days;
+merge if that holds. Switch under Keyboard in settings, off by default.
+
+- **`RaiseToTalk` lives in the keyboard library** and is armed from the IME's
+  `onWindowShown`/`onWindowHidden`, so a field always exists for the text.
+  The touchscreen keyboard does not have it: it is already recording by the
+  time it is on screen. The overlay does not have it yet.
+- **The screen goes dark through `PROXIMITY_SCREEN_OFF_WAKE_LOCK`**, the
+  dialer's wake lock: display off, phone not locked, IME window not hidden,
+  and the mic keeps running (confirmed on the Titan II). If the IME ever got
+  `onWindowHidden` here, the recording would be cancelled.
+- **Three guards against a hand or a pocket:** the sensor must go far to near
+  after the keyboard appears, near must hold 300 ms, and the phone must stand
+  up (`UPRIGHT_MAX_Z`, gravity along the screen's normal). The accelerometer
+  is read only while near. The buzz is the only sign it is listening.
+- **Lowering only ends a dictation raise-to-talk started.** One from the mic
+  button is the user's.
+
 ## Autocorrect (2026-09-25 to 2026-09-26, done)
 
 Made the physical keyboard's autocorrect and prediction as good as Gboard's.

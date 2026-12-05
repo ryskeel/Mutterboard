@@ -104,6 +104,9 @@ class MutterboardInputMethodService : InputMethodService(), DictationSession.Hos
         const val KEY_REFINE_MODE = "refine_mode"
         // Custom vocabulary, stored as a newline-separated list of words/phrases.
         const val KEY_CUSTOM_WORDS = "custom_words"
+        // Raise to talk on the physical keyboard: phone to your ear starts a
+        // dictation, lowering it stops. Off unless switched on.
+        const val KEY_RAISE_TO_TALK = "raise_to_talk"
 
         /**
          * Set the first time the accessibility service is seen running, and only

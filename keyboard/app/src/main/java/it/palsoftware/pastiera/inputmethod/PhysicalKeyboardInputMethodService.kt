@@ -139,6 +139,9 @@ class PhysicalKeyboardInputMethodService : InputMethodService(), ClicksAccessibi
             this, { currentInputConnection }, { candidatesBarController }
         )
     }
+    private val raiseToTalk by lazy {
+        it.palsoftware.pastiera.inputmethod.mutterboard.voice.RaiseToTalk(this, externalDictation)
+    }
     private var pendingSpeechRecognition: Boolean = false
     
     // Broadcast receiver for speech recognition (deprecated, kept for backwards compatibility)
@@ -2779,6 +2782,7 @@ class PhysicalKeyboardInputMethodService : InputMethodService(), ClicksAccessibi
         clicksPowerButtonEventMapper.reset()
         expansionAssetScope.cancel()
         super.onDestroy()
+        raiseToTalk.disarm()
         externalDictation.destroy()
         pendingInputDeviceModeRefresh?.let { uiHandler.removeCallbacks(it) }
         pendingInputDeviceModeRefresh = null
@@ -3618,6 +3622,7 @@ class PhysicalKeyboardInputMethodService : InputMethodService(), ClicksAccessibi
         keyboardVisibilityController.onImeWindowVisibilityChanged(shown = true)
         updateStatusBarText()
         attachTrackpadDecorViewMotionHook("onWindowShown")
+        raiseToTalk.arm()
     }
 
     private fun shouldStartShizukuTrackpadDetector(): Boolean {
@@ -4078,6 +4083,7 @@ class PhysicalKeyboardInputMethodService : InputMethodService(), ClicksAccessibi
         pendingKeyboardSurfaceTransition?.let(uiHandler::removeCallbacks)
         pendingKeyboardSurfaceTransition = null
         super.onWindowHidden()
+        raiseToTalk.disarm()
         externalDictation.onHidden()
         if (::candidatesBarController.isInitialized) {
             candidatesBarController.dismissEmojiPickerPopups()
