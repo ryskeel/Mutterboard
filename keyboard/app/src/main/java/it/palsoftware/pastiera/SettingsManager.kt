@@ -400,6 +400,8 @@ object SettingsManager {
     private const val KEY_USE_EDIT_TYPE_RANKING = "use_edit_type_ranking"
 
     private const val DEFAULT_USE_KEYBOARD_PROXIMITY = false
+    // Mutterboard: see mutterboard/FailingKeysScreen.
+    private const val KEY_FAILING_KEYS = "failing_keys"
     private const val DEFAULT_USE_EDIT_TYPE_RANKING = false
     private const val DEFAULT_IME_OVERLAY_DEBUG_LOGGING = false
     private const val DEFAULT_CLIPBOARD_HISTORY_ENABLED = true
@@ -3109,6 +3111,22 @@ object SettingsManager {
     fun getUseKeyboardProximity(context: Context): Boolean {
         return getPreferences(context).getBoolean(KEY_USE_KEYBOARD_PROXIMITY, DEFAULT_USE_KEYBOARD_PROXIMITY)
     }
+
+    /**
+     * Mutterboard: letters whose keys fail to register, lowercase a-z, sorted.
+     * English autocorrect treats them as likely to be missing from a word.
+     */
+    fun getFailingKeys(context: Context): String =
+        normalizeFailingKeys(getPreferences(context).getString(KEY_FAILING_KEYS, "") ?: "")
+
+    fun setFailingKeys(context: Context, keys: String) {
+        getPreferences(context).edit()
+            .putString(KEY_FAILING_KEYS, normalizeFailingKeys(keys))
+            .apply()
+    }
+
+    fun normalizeFailingKeys(keys: String): String =
+        keys.lowercase().filter { it in 'a'..'z' }.toSortedSet().joinToString("")
 
     /**
      * Enables or disables keyboard proximity ranking for suggestions.

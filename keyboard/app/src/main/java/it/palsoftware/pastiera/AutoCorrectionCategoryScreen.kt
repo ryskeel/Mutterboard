@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Clear
@@ -71,13 +72,20 @@ fun AutoCorrectionCategoryScreen(
     var useEditTypeRanking by remember {
         mutableStateOf(SettingsManager.getUseEditTypeRanking(context))
     }
+    // Mutterboard: the failing keys are set on their own page, so read them
+    // again whenever this one comes back.
+    var failingKeys by remember { mutableStateOf(SettingsManager.getFailingKeys(context)) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        failingKeys = SettingsManager.getFailingKeys(context)
+    }
     val currentDestination = when (val page = settingsChild(context, "autocorrection")) {
         "Settings" -> AutoCorrectionDestination.Settings
         "UserDictionary" -> AutoCorrectionDestination.UserDictionary
+        "FailingKeys" -> AutoCorrectionDestination.FailingKeys
         else -> if (page?.startsWith("Edit:") == true) AutoCorrectionDestination.Edit(page.removePrefix("Edit:")) else AutoCorrectionDestination.Main
     }
     fun navigateTo(destination: AutoCorrectionDestination) {
-        openSettingsChild(context, "autocorrection", when (destination) { AutoCorrectionDestination.Main -> "Main"; AutoCorrectionDestination.Settings -> "Settings"; AutoCorrectionDestination.UserDictionary -> "UserDictionary"; is AutoCorrectionDestination.Edit -> "Edit:${destination.languageCode}" })
+        openSettingsChild(context, "autocorrection", when (destination) { AutoCorrectionDestination.Main -> "Main"; AutoCorrectionDestination.Settings -> "Settings"; AutoCorrectionDestination.UserDictionary -> "UserDictionary"; AutoCorrectionDestination.FailingKeys -> "FailingKeys"; is AutoCorrectionDestination.Edit -> "Edit:${destination.languageCode}" })
     }
     fun navigateBack() { context.settingsActivity().finish() }
 
@@ -346,6 +354,49 @@ fun AutoCorrectionCategoryScreen(
                                 }
 	                            }
 
+                        // Mutterboard: see mutterboard/FailingKeysScreen.
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 80.dp)
+                                .settingRow(SettingLinkIds.AUTO_CORRECTION_FAILING_KEYS) {
+                                    navigateTo(AutoCorrectionDestination.FailingKeys)
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Keyboard,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.failing_keys_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.failing_keys_description),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Text(
+                                    text = failingKeys.uppercase().toList().joinToString(" ")
+                                        .ifEmpty { stringResource(R.string.failing_keys_none) },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+
                         // Advanced suggestions master toggle
                         Surface(
                                 modifier = Modifier
@@ -579,6 +630,10 @@ fun AutoCorrectionCategoryScreen(
                     onBack = { navigateBack() }
                 )
             }
+
+            AutoCorrectionDestination.FailingKeys -> {
+                it.palsoftware.pastiera.mutterboard.FailingKeysScreen(onBack = { navigateBack() })
+            }
         }
 
 }
@@ -588,6 +643,7 @@ private sealed class AutoCorrectionDestination {
     object Settings : AutoCorrectionDestination()
     data class Edit(val languageCode: String) : AutoCorrectionDestination()
     object UserDictionary : AutoCorrectionDestination()
+    object FailingKeys : AutoCorrectionDestination()
 }
 
 private enum class UserDictSource { DEFAULT, USER }

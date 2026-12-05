@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mutterboard's own strings for Settings > Auto-correction > Failing keys.
+     A separate file so Pastiera's strings.xml stays upstream-identical. -->
+<resources>
+    <string name="failing_keys_title">Failing keys</string>
+    <string name="failing_keys_description">If you have a Titan II Elite with its infamous failing keys, this will make your auto-correction better.</string>
+    <string name="failing_keys_none">None</string>
+    <string name="failing_keys_pick">Press each key that drops letters to mark it, and press it again to unmark it. Tapping works too. English only.</string>
+    <string name="failing_keys_clear">Clear</string>
+</resources>

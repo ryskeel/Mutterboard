@@ -55,7 +55,9 @@ class TypoModel(
         // generated slips lost under half a point. 2.0 got 28. P scored 32
         // there, within noise, and is in because it dropped on the phone the
         // first day ("udate" became date). E did not help. Empty, or the cost
-        // equal to missedKey, turns it off.
+        // equal to missedKey, turns it off. On the phone this is the user's
+        // own list from settings (SuggestionController.typoTuning); the
+        // default is Ry's keys so the scorecards keep measuring them.
         val wornKeys: String = "atp",
         val wornKeyMissed: Double = 1.5,
         // "Niiice", "Yeahhh", "pretttttty": a letter held on purpose, left

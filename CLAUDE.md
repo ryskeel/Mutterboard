@@ -544,8 +544,15 @@ Shipped in v1.24.0 and v1.25.0; Ry tested it and called it done on
 - **The Titan 2 Elite's keys fail, and the corrector knows which**
   (2026-12-01). A, T and P often do not register (E too, by Ry's account;
   the log shows A and T clearly, P faintly, E not at all), so
-  `TypoModel.wornKeys` makes their missing letter cheap. That is hardware-specific and on for
-  everyone. `OwnTypingScorecardTest` replays the pulled audit log
+  `TypoModel.wornKeys` makes their missing letter cheap. Since 2026-12-05
+  it is a setting, not Ry's letters for everyone: Settings > Auto-correction
+  > Failing keys, empty by default: press a key on the hardware keyboard (or
+  tap the grid) to mark it. A typing test to find them was built and pulled
+  the same day: it found nothing on Ry's phone twice, because a key failing a
+  few percent of the time rarely drops in five lines and a tested typist
+  presses harder. Detection, if it returns, should count the letters
+  autocorrect puts back over days of real typing. More keys picked costs little: single-slip wrong
+  words 14.3% with none, 16.6% with twelve common letters. `OwnTypingScorecardTest` replays the pulled audit log
   (`OWN_TYPING_AUDIT=path`) and is where any change to it gets judged; the
   log never enters the repo. Its "accepted" column is noisy: it counts fixes
   Ry never undid as right, wrong ones included ("lef" -> let). Worn keys
