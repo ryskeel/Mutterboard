@@ -20,7 +20,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,12 +27,17 @@ import it.palsoftware.pastiera.R
 import it.palsoftware.pastiera.SettingsManager
 
 /**
- * Settings > Auto-correction > Failing keys. Picks the letters TypoModel treats
- * as likely to go missing (its wornKeys), by hand or through FailingKeyTest.
+ * Settings > Auto-correction > Failing keys: the letters TypoModel treats as
+ * likely to go missing (its wornKeys). Pressing a key on the hardware keyboard
+ * marks it, because that is what Ry reached for first; tapping the grid does
+ * the same.
  *
- * The test reads raw key events on a focused box, not a text field. A field
- * would bring this keyboard up, and its autocorrect would quietly put back the
- * very letters the test is counting.
+ * There was a key test (type five pangrams, blame the keys whose letters went
+ * missing). It found nothing on Ry's phone twice, though A and T fail on it:
+ * a key that fails a few percent of the time drops less than once in five
+ * lines, and someone taking a test presses the weak keys harder. What found
+ * his keys was counting which letters autocorrect put back over days of real
+ * typing; that is the way to bring detection back, if it comes back.
  */
 @Composable
 fun FailingKeysScreen(onBack: () -> Unit) {
@@ -43,8 +47,11 @@ fun FailingKeysScreen(onBack: () -> Unit) {
         SettingsManager.setFailingKeys(context, newKeys)
         keys = SettingsManager.getFailingKeys(context)
     }
+    fun toggle(c: Char) = save(if (c in keys) keys.replace(c.toString(), "") else keys + c)
 
-    var mode by remember { mutableStateOf<Mode>(Mode.Pick) }
+    // Not a text field: one would bring the keyboard up and type the letter.
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
 
     Scaffold(
         topBar = {
@@ -72,79 +79,52 @@ fun FailingKeysScreen(onBack: () -> Unit) {
             }
         }
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            when (val m = mode) {
-                Mode.Pick -> PickKeys(
-                    keys = keys,
-                    onToggle = { c -> save(if (c in keys) keys.replace(c.toString(), "") else keys + c) },
-                    onClear = { save("") },
-                    onTest = { mode = Mode.Testing(emptyList()) }
-                )
-                is Mode.Testing -> KeyTest(
-                    done = m.done,
-                    onLine = { line ->
-                        val done = m.done + line
-                        mode = if (done.size == FailingKeyTest.LINES.size) {
-                            Mode.Results(FailingKeyTest.count(done))
-                        } else {
-                            Mode.Testing(done)
-                        }
-                    },
-                    onCancel = { mode = Mode.Pick }
-                )
-                is Mode.Results -> Results(
-                    counts = m.counts,
-                    onUse = { found -> save(found); mode = Mode.Pick },
-                    onAgain = { mode = Mode.Testing(emptyList()) },
-                    onBack = { mode = Mode.Pick }
-                )
+        Column(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .focusRequester(focus)
+                .focusable()
+                .onPreviewKeyEvent { event ->
+                    val code = event.nativeKeyEvent.keyCode
+                    if (code !in AndroidKeyEvent.KEYCODE_A..AndroidKeyEvent.KEYCODE_Z) return@onPreviewKeyEvent false
+                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                        toggle('a' + (code - AndroidKeyEvent.KEYCODE_A))
+                    }
+                    true
+                }
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.failing_keys_description),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text(
+                text = stringResource(R.string.failing_keys_pick),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                ROWS.forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { c -> KeyCap(c, selected = c in keys) { toggle(c) } }
+                    }
+                }
+            }
+            if (keys.isNotEmpty()) {
+                OutlinedButton(onClick = { save("") }) { Text(stringResource(R.string.failing_keys_clear)) }
             }
         }
     }
-}
-
-private sealed class Mode {
-    object Pick : Mode()
-    data class Testing(val done: List<Pair<String, String>>) : Mode()
-    data class Results(val counts: List<FailingKeyTest.LetterCount>) : Mode()
 }
 
 private val ROWS = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
-
-@Composable
-private fun PickKeys(keys: String, onToggle: (Char) -> Unit, onClear: () -> Unit, onTest: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.failing_keys_description),
-            style = MaterialTheme.typography.bodyMedium
-        )
-        Text(
-            text = stringResource(R.string.failing_keys_pick),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            ROWS.forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    row.forEach { c -> KeyCap(c, selected = c in keys) { onToggle(c) } }
-                }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onTest) { Text(stringResource(R.string.failing_keys_find)) }
-            if (keys.isNotEmpty()) {
-                OutlinedButton(onClick = onClear) { Text(stringResource(R.string.failing_keys_clear)) }
-            }
-        }
-    }
-}
 
 @Composable
 private fun KeyCap(letter: Char, selected: Boolean, onClick: () -> Unit) {
@@ -156,101 +136,6 @@ private fun KeyCap(letter: Char, selected: Boolean, onClick: () -> Unit) {
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(letter.uppercase(), fontWeight = FontWeight.Medium, fontSize = 16.sp)
-        }
-    }
-}
-
-@Composable
-private fun KeyTest(
-    done: List<Pair<String, String>>,
-    onLine: (Pair<String, String>) -> Unit,
-    onCancel: () -> Unit
-) {
-    val target = FailingKeyTest.LINES[done.size]
-    var typed by remember(done.size) { mutableStateOf("") }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .focusRequester(focus)
-            .focusable()
-            .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown || event.nativeKeyEvent.repeatCount > 0) {
-                    return@onPreviewKeyEvent false
-                }
-                when (val code = event.nativeKeyEvent.keyCode) {
-                    in AndroidKeyEvent.KEYCODE_A..AndroidKeyEvent.KEYCODE_Z -> {
-                        typed += 'a' + (code - AndroidKeyEvent.KEYCODE_A); true
-                    }
-                    AndroidKeyEvent.KEYCODE_SPACE -> { typed += ' '; true }
-                    AndroidKeyEvent.KEYCODE_ENTER -> {
-                        if (typed.isNotBlank()) onLine(target to typed)
-                        true
-                    }
-                    // Swallowed on purpose: fixing a dropped letter hides it.
-                    AndroidKeyEvent.KEYCODE_DEL -> true
-                    else -> false
-                }
-            }
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.failing_keys_test_instructions),
-            style = MaterialTheme.typography.bodyMedium
-        )
-        Text(
-            text = stringResource(R.string.failing_keys_test_progress, done.size + 1, FailingKeyTest.LINES.size),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Text(text = target, style = MaterialTheme.typography.headlineSmall)
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(8.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant
-        ) {
-            Text(
-                text = typed.ifEmpty { stringResource(R.string.failing_keys_test_typed_hint) },
-                style = MaterialTheme.typography.titleMedium,
-                fontFamily = FontFamily.Monospace,
-                color = if (typed.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(12.dp)
-            )
-        }
-        TextButton(onClick = onCancel) { Text(stringResource(R.string.failing_keys_test_cancel)) }
-    }
-}
-
-@Composable
-private fun Results(
-    counts: List<FailingKeyTest.LetterCount>,
-    onUse: (String) -> Unit,
-    onAgain: () -> Unit,
-    onBack: () -> Unit
-) {
-    val found = FailingKeyTest.failing(counts)
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (found.isEmpty()) {
-            Text(stringResource(R.string.failing_keys_result_none), style = MaterialTheme.typography.bodyMedium)
-        } else {
-            Text(stringResource(R.string.failing_keys_result_found), style = MaterialTheme.typography.bodyMedium)
-            counts.filter { it.letter in found }.sortedByDescending { it.missed * 1.0 / it.asked }.forEach {
-                Text(
-                    text = stringResource(R.string.failing_keys_result_letter, it.letter.uppercase(), it.missed, it.asked),
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (found.isNotEmpty()) Button(onClick = { onUse(found) }) { Text(stringResource(R.string.failing_keys_result_use)) }
-            OutlinedButton(onClick = onAgain) { Text(stringResource(R.string.failing_keys_result_again)) }
-            TextButton(onClick = onBack) { Text(stringResource(R.string.failing_keys_test_cancel)) }
         }
     }
 }

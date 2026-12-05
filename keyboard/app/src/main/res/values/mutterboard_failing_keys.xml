@@ -5,16 +5,6 @@
     <string name="failing_keys_title">Failing keys</string>
     <string name="failing_keys_description">If you have a Titan II Elite with its infamous failing keys, this will make your auto-correction better.</string>
     <string name="failing_keys_none">None</string>
-    <string name="failing_keys_pick">Tap the keys that drop letters, or let the test find them. English only.</string>
-    <string name="failing_keys_find">Find my failing keys</string>
+    <string name="failing_keys_pick">Press each key that drops letters to mark it, and press it again to unmark it. Tapping works too. English only.</string>
     <string name="failing_keys_clear">Clear</string>
-    <string name="failing_keys_test_instructions">Type each line at your normal speed. Don\'t go back to fix anything: the missing letters are what the test is looking for. Press Enter at the end of each line.</string>
-    <string name="failing_keys_test_progress">Line %1$d of %2$d</string>
-    <string name="failing_keys_test_typed_hint">Start typing</string>
-    <string name="failing_keys_test_cancel">Cancel</string>
-    <string name="failing_keys_result_found">These keys dropped letters:</string>
-    <string name="failing_keys_result_letter">%1$s: missed %2$d of %3$d</string>
-    <string name="failing_keys_result_none">No key dropped letters often enough to blame it. If yours fail now and then, run the test again or tap them above.</string>
-    <string name="failing_keys_result_use">Use these</string>
-    <string name="failing_keys_result_again">Test again</string>
 </resources>
