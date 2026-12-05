@@ -1,5 +1,6 @@
 package it.palsoftware.pastiera.core.suggestions
 
+import it.palsoftware.pastiera.SettingsManager
 import android.content.Context
 import android.content.res.AssetManager
 import android.os.Handler
@@ -59,6 +60,10 @@ class SuggestionController(
         },
         autoSpacePunctuationProvider = { settingsProvider().autoSpacePunctuation }
     )
+    // Mutterboard: the user's failing keys (Settings > Auto-correction), read
+    // again on every new field so a change in settings lands on returning.
+    private var failingKeys = SettingsManager.getFailingKeys(appContext)
+    private fun typoTuning() = TypoModel.Tuning(wornKeys = failingKeys)
     private var autoReplaceController = createAutoReplaceController()
     private val nextWordPredictor = nextWordPredictorOverride ?: NextWordPredictor(UserNGramStore(appContext))
 
@@ -126,7 +131,7 @@ class SuggestionController(
             typoModel = if (currentLocale.language == "en") {
                 BigramModel.shared(appContext.assets) // start the load now, not on the first space
                 KnownWords.shared(appContext.assets)
-                TypoModel(dictionaryRepository, currentLocale, knownWords = { KnownWords.shared(appContext.assets) }, personalPairs = ::personalPairs) { BigramModel.shared(appContext.assets) }
+                TypoModel(dictionaryRepository, currentLocale, typoTuning(), knownWords = { KnownWords.shared(appContext.assets) }, personalPairs = ::personalPairs) { BigramModel.shared(appContext.assets) }
             } else {
                 null
             },
@@ -277,7 +282,7 @@ class SuggestionController(
                     primaryRepository,
                     localeSnapshot,
                     { BigramModel.shared(appContext.assets) },
-                    TypoModel(primaryRepository, localeSnapshot, knownWords = { KnownWords.shared(appContext.assets) }, personalPairs = ::personalPairs) { BigramModel.shared(appContext.assets) }
+                    TypoModel(primaryRepository, localeSnapshot, typoTuning(), knownWords = { KnownWords.shared(appContext.assets) }, personalPairs = ::personalPairs) { BigramModel.shared(appContext.assets) }
                 ).suggest(wordSnapshot, previousSnapshot, settings.maxSuggestions)
                 val seen = ranked.mapTo(HashSet()) { it.candidate.lowercase(localeSnapshot) }
                 // Scores below the ranker's, so the merge's sort keeps the order.
@@ -466,6 +471,11 @@ class SuggestionController(
 
     fun onContextReset() {
         if (!isEnabled()) return
+        val keys = SettingsManager.getFailingKeys(appContext)
+        if (keys != failingKeys) {
+            failingKeys = keys
+            autoReplaceController = createAutoReplaceController()
+        }
         tracker.onContextChanged()
         CorrectionAudit.contextChanged()
         pendingAddUserWord = null
