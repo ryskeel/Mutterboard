@@ -4388,7 +4388,8 @@ class PhysicalKeyboardInputMethodService : InputMethodService(), ClicksAccessibi
         }
         
         // If the keyboard is hidden but we have an InputConnection, reactivate it
-        if (!isInputViewActive) {
+        // Mutterboard: not for volume and media keys, see mutterboard/SystemKeys.
+        if (!isInputViewActive && it.palsoftware.pastiera.inputmethod.mutterboard.SystemKeys.wakesBar(keyCode)) {
             isInputViewActive = true
             if (!isInputViewShown) {
                 ensureImeSurfaceVisible()
@@ -4804,7 +4805,10 @@ class PhysicalKeyboardInputMethodService : InputMethodService(), ClicksAccessibi
             callbacks = InputEventRouter.EditableFieldKeyDownCallbacks(
                 exitNavMode = { navModeController.exitNavMode() },
                 ensureImeSurfaceVisible = {
-                    keyboardVisibilityController.onHardwareInputRequested()
+                    // Mutterboard: see mutterboard/SystemKeys.
+                    if (it.palsoftware.pastiera.inputmethod.mutterboard.SystemKeys.wakesBar(keyCode)) {
+                        keyboardVisibilityController.onHardwareInputRequested()
+                    }
                 },
                 callSuper = { super.onKeyDown(keyCode, event) }
             )
